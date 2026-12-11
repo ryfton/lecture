@@ -3,10 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📖</text></svg>">
     <title>Lecture CE1 - Sons et Mots</title>
     <style>
-        :root { 
+        :root {
             --primary: #4A90E2;
             --secondary: #F5A623;
             --success: #7ED321;
@@ -233,6 +232,24 @@
         let syllablesList = ["ou", "au", "eau", "an", "en", "on", "in", "ain", "ein", "oi", "ch", "ph", "gn", "ill", "eu", "œu", "bou", "man", "toi", "cha", "pon", "pin"];
         let wordsList = ["loup", "bateau", "maman", "maison", "lapin", "poisson", "chat", "éléphant", "montagne", "soleil", "fleur", "cœur", "étoile", "pomme", "école", "tortue", "voiture", "journal"];
         
+        // Dictionnaire pour corriger la synthèse vocale sur les sons isolés
+        const ttsPronunciationMap = {
+            "oi": "oua",
+            "oie": "oua",
+            "ch": "che",
+            "ph": "fe",
+            "gn": "gne",
+            "ill": "ille",
+            "au": "eau",
+            "an": "en",
+            "in": "un",
+            "ain": "un",
+            "ein": "un",
+            "eu": "euh",
+            "œu": "euh"
+        };
+
+        // Correspondances phonétiques pour valider la reconnaissance vocale
         const phoneticMap = {
             "ou": ["ou", "où", "hou", "août"],
             "au": ["au", "aux", "eau", "eaux", "oh", "haut"],
@@ -243,7 +260,11 @@
             "in": ["in", "un", "ain", "ein", "hein"],
             "ain": ["ain", "in", "un", "ein", "hein"],
             "ein": ["ein", "in", "un", "ain", "hein"],
-            "oi": ["oi", "oie", "wa", "oua", "doigt"],
+            "oi": ["oi", "oie", "wa", "oua", "doigt", "oui", "ouais"],
+            "ch": ["ch", "che", "chat", "chaud", "chut"],
+            "ph": ["ph", "fe", "f", "fait", "fée"],
+            "gn": ["gn", "gne", "ni", "nie"],
+            "ill": ["ill", "ille", "i", "y", "yeux"],
             "eu": ["eu", "eux", "euh", "œuf"],
             "œu": ["œu", "eu", "eux", "euh"]
         };
@@ -298,7 +319,10 @@
         function speakTarget() {
             if ('speechSynthesis' in window) {
                 window.speechSynthesis.cancel();
-                const utterance = new SpeechSynthesisUtterance(currentItem);
+                const key = currentItem.toLowerCase().trim();
+                const textToSpeak = ttsPronunciationMap[key] || currentItem;
+                
+                const utterance = new SpeechSynthesisUtterance(textToSpeak);
                 utterance.lang = 'fr-FR';
                 utterance.rate = 0.85;
                 window.speechSynthesis.speak(utterance);
