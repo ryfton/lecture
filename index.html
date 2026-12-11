@@ -27,12 +27,17 @@
             min-height: 100vh;
         }
 
+        button {
+            touch-action: manipulation;
+        }
+
         .header {
             width: 100%;
             max-width: 600px;
             display: flex;
             justify-content: space-between;
             align-items: center;
+            gap: 12px;
             margin-bottom: 20px;
         }
 
@@ -58,17 +63,21 @@
 
         .mode-selector {
             display: flex;
+            width: 100%;
+            max-width: 600px;
             gap: 10px;
             margin-bottom: 20px;
         }
 
         .mode-btn {
-            padding: 10px 20px;
+            flex: 1;
+            min-width: 0;
+            padding: 10px 12px;
             border: 2px solid var(--primary);
             background: white;
             color: var(--primary);
             border-radius: 20px;
-            font-size: 1.1rem;
+            font-size: clamp(0.9rem, 3.5vw, 1.1rem);
             font-weight: bold;
             cursor: pointer;
             transition: all 0.2s;
@@ -92,11 +101,12 @@
         }
 
         .target-display {
-            font-size: 5rem;
+            font-size: clamp(3rem, 15vw, 5rem);
             font-weight: bold;
             color: var(--primary);
             margin: 15px 0;
             letter-spacing: 2px;
+            overflow-wrap: anywhere;
         }
 
         .controls {
@@ -198,6 +208,31 @@
             font-size: 1rem;
             cursor: pointer;
         }
+
+        @media (max-width: 420px) {
+            body {
+                padding: 12px;
+            }
+
+            .stars-box {
+                padding: 8px 14px;
+                font-size: 1.25rem;
+            }
+
+            .btn-settings {
+                padding: 10px 12px;
+                font-size: 0.9rem;
+            }
+
+            .card {
+                padding: 28px 14px;
+            }
+
+            .action-btn {
+                padding: 12px 16px;
+                font-size: 1rem;
+            }
+        }
     </style>
 </head>
 <body>
@@ -251,10 +286,12 @@
             "gn": "gne",
             "ill": "ille",
             "au": "eau",
-            "an": "en",
-            "in": "un",
-            "ain": "un",
-            "ein": "un",
+            "an": "sans",
+            "en": "sans",
+            "on": "son",
+            "in": "pain",
+            "ain": "pain",
+            "ein": "pain",
             "eu": "euh",
             "œu": "euh"
         };
@@ -266,10 +303,10 @@
             "an": ["an", "ans", "en", "vent", "tant", "dent", "sans", "cent", "sang"],
             "en": ["en", "an", "ans", "vent", "tant", "dent", "sans", "cent"],
             "on": ["on", "ont", "hon", "non", "mon", "ton", "son", "bon"],
-            "in": ["in", "un", "ain", "ein", "hein", "1", "main", "pain", "bain", "fin", "vin"],
-            "ain": ["ain", "in", "un", "ein", "hein", "1", "main", "pain", "bain"],
-            "ein": ["ein", "in", "un", "ain", "hein", "1", "main", "pain"],
-            "oi": ["oi", "oie", "wa", "oua", "doigt", "oui", "ouais", "fois", "toi", "moi", "roi", "voix", "bois"],
+            "in": ["in", "ain", "ein", "hein", "main", "pain", "bain", "fin", "vin"],
+            "ain": ["ain", "in", "ein", "hein", "main", "pain", "bain"],
+            "ein": ["ein", "in", "ain", "hein", "main", "pain"],
+            "oi": ["oi", "oie", "wa", "oua", "doigt", "fois", "toi", "moi", "roi", "voix", "bois"],
             "ch": ["ch", "che", "chat", "chaud", "chut", "chez", "choix", "chou"],
             "ph": ["ph", "fe", "f", "fait", "fée", "feu", "fou", "fin", "fort"],
             "gn": ["gn", "gne", "ni", "nie", "gnon", "gneu", "mieux"],
@@ -299,8 +336,11 @@
             document.getElementById('custom-words').value = wordsList.join(', ');
             
             const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-            if (!SpeechRecognition) {
-                document.getElementById('feedback').innerText = "⚠️ Utilisez Chrome ou Safari récent pour le micro.";
+            if (!window.isSecureContext && location.hostname !== 'localhost') {
+                document.getElementById('feedback').innerText = "⚠️ Le micro nécessite une connexion sécurisée (HTTPS).";
+                document.getElementById('btn-mic').disabled = true;
+            } else if (!SpeechRecognition) {
+                document.getElementById('feedback').innerText = "⚠️ La reconnaissance vocale n'est pas disponible dans ce navigateur. Essayez Chrome ou Safari récent.";
                 document.getElementById('btn-mic').disabled = true;
             }
             nextItem();
@@ -357,36 +397,42 @@
             }
         }
 
-        function normalizeText(str) {
+        function normalizedWords(str) {
             return str.toLowerCase()
+                      .replace(/œ/g, "oe")
+                      .replace(/æ/g, "ae")
                       .normalize("NFD").replace(/[̀-ͯ]/g, "")
-                      .replace(/[^a-z0-9]/g, "")
-                      .trim();
+                      .replace(/[^a-z0-9]+/g, " ")
+                      .trim()
+                      .split(/\s+/)
+                      .filter(Boolean);
         }
 
         function checkMatch(spokenRaw) {
             const target = currentItem.toLowerCase().trim();
-            const targetNorm = normalizeText(target);
-            const spokenClean = spokenRaw.toLowerCase().trim().replace(/[.,!?]/g, '');
-            const spokenNorm = normalizeText(spokenClean);
+            const targetWords = normalizedWords(target);
+            const spokenWords = normalizedWords(spokenRaw);
 
-            if (!spokenNorm) return false;
+            if (!spokenWords.length || !targetWords.length) return false;
 
-            if (spokenClean === target || spokenNorm === targetNorm || spokenNorm.includes(targetNorm)) {
+            const containsSequence = (sequence) => {
+                for (let i = 0; i <= spokenWords.length - sequence.length; i++) {
+                    if (sequence.every((word, offset) => spokenWords[i + offset] === word)) {
+                        return true;
+                    }
+                }
+                return false;
+            };
+
+            if (containsSequence(targetWords)) {
                 return true;
             }
 
             if (phoneticMap[target]) {
-                for (let variant of phoneticMap[target]) {
-                    const varNorm = normalizeText(variant);
-                    if (spokenClean === variant || spokenNorm === varNorm || spokenNorm.includes(varNorm)) {
-                        return true;
-                    }
+                for (const variant of phoneticMap[target]) {
+                    const variantWords = normalizedWords(variant);
+                    if (containsSequence(variantWords)) return true;
                 }
-            }
-
-            if (currentMode === 'syllables' && targetNorm.length >= 2 && spokenNorm.startsWith(targetNorm)) {
-                return true;
             }
 
             return false;
@@ -479,6 +525,12 @@
                 feedbackEl.style.color = 'var(--danger)';
                 if (event.error === 'no-speech') {
                     feedbackEl.innerText = "Je n'ai rien entendu. Parle plus près du micro !";
+                } else if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+                    feedbackEl.innerText = "Accès au micro refusé. Autorise le micro dans les réglages du navigateur.";
+                } else if (event.error === 'audio-capture') {
+                    feedbackEl.innerText = "Aucun micro détecté. Vérifie les réglages audio de ton appareil.";
+                } else if (event.error === 'network') {
+                    feedbackEl.innerText = "La reconnaissance vocale nécessite une connexion Internet.";
                 } else if (event.error !== 'aborted') {
                     feedbackEl.innerText = "Erreur micro : " + event.error;
                 }
@@ -493,7 +545,10 @@
 
             try {
                 rec.start();
-            } catch (e) {
+            } catch (error) {
+                const feedbackEl = document.getElementById('feedback');
+                feedbackEl.style.color = 'var(--danger)';
+                feedbackEl.innerText = "Impossible de démarrer le micro. Vérifie son autorisation et réessaie.";
                 resetMicButton();
             }
         }
