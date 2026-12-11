@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lecture CE1 - Sons et Mots</title>
+    <style>
+        :root {
+            --primary: #4A90E2;
+            --secondary: #F5A623;
+            --success: #7ED321;
+            --danger: #D0021B;
+            --bg: #F0F4F8;
+            --card: #FFFFFF;
+            --text: #333333;
+        }
+
+        body {
+            font-family: 'Comic Sans MS', 'Chalkboard SE', 'Segoe UI', sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .header {
+            width: 100%;
+            max-width: 600px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .stars-box {
+            background: var(--card);
+            padding: 10px 20px;
+            border-radius: 30px;
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: var(--secondary);
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        }
+
+        .btn-settings {
+            background: #6c757d;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 1rem;
+        }
+
+        .mode-selector {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .mode-btn {
+            padding: 10px 20px;
+            border: 2px solid var(--primary);
+            background: white;
+            color: var(--primary);
+            border-radius: 20px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .mode-btn.active {
+            background: var(--primary);
+            color: white;
+        }
+
+        .card {
+            background: var(--card);
+            width: 100%;
+            max-width: 600px;
+            border-radius: 25px;
+            padding: 40px 20px;
+            text-align: center;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+
+        .target-display {
+            font-size: 5rem;
+            font-weight: bold;
+            color: var(--primary);
+            margin: 20px 0;
+            letter-spacing: 2px;
+        }
+
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            flex-wrap: wrap;
+            margin-top: 30px;
+        }
+
+        .action-btn {
+            border: none;
+            border-radius: 50px;
+            padding: 15px 30px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: white;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+            transition: transform 0.1s;
+        }
+
+        .action-btn:active {
+            transform: scale(0.95);
+        }
+
+        .btn-listen { background-color: var(--secondary); }
+        .btn-speak { background-color: var(--success); }
+        .btn-speak.listening {
+            background-color: var(--danger);
+            animation: pulse 1.2s infinite;
+        }
+        .btn-next { background-color: var(--primary); }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+
+        .feedback {
+            margin-top: 25px;
+            font-size: 1.4rem;
+            min-height: 40px;
+            font-weight: bold;
+        }
+
+        #settings-panel {
+            display: none;
+            background: var(--card);
+            width: 100%;
+            max-width: 600px;
+            border-radius: 20px;
+            padding: 25px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+            margin-bottom: 20px;
+        }
+
+        .settings-group {
+            margin-bottom: 15px;
+            text-align: left;
+        }
+
+        .settings-group label {
+            display: block;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .settings-group textarea {
+            width: 100%;
+            height: 70px;
+            padding: 10px;
+            border-radius: 10px;
+            border: 1px solid #ccc;
+            font-family: inherit;
+            font-size: 1rem;
+            box-sizing: border-box;
+        }
+
+        .btn-save {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 15px;
+            font-size: 1rem;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <div class="stars-box">⭐ <span id="star-count">0</span></div>
+        <button class="btn-settings" onclick="toggleSettings()">⚙️ Personnaliser</button>
+    </div>
+
+    <div id="settings-panel">
+        <h3>Personnaliser les listes (séparés par des virgules)</h3>
+        <div class="settings-group">
+            <label for="custom-syllables">Sons et syllabes :</label>
+            <textarea id="custom-syllables"></textarea>
+        </div>
+        <div class="settings-group">
+            <label for="custom-words">Mots CE1 :</label>
+            <textarea id="custom-words"></textarea>
+        </div>
+        <button class="btn-save" onclick="saveSettings()">Enregistrer et fermer</button>
+    </div>
+
+    <div class="mode-selector">
+        <button class="mode-btn active" id="mode-syllables" onclick="setMode('syllables')">Sons & Syllabes</button>
+        <button class="mode-btn" id="mode-words" onclick="setMode('words')">Mots CE1</button>
+    </div>
+
+    <div class="card">
+        <div style="color: #888; font-size: 1.1rem;">Lis à voix haute :</div>
+        <div class="target-display" id="target-text">ou</div>
+
+        <div class="controls">
+            <button class="action-btn btn-listen" onclick="speakTarget()">🔊 Écouter</button>
+            <button class="action-btn btn-speak" id="btn-mic" onclick="startListening()">🎤 Parler</button>
+            <button class="action-btn btn-next" onclick="nextItem()">➡️ Suivant</button>
+        </div>
+
+        <div class="feedback" id="feedback"></div>
+    </div>
+
+    <script>
+        let syllablesList = ["ou", "au", "eau", "an", "en", "on", "in", "ain", "ein", "oi", "ch", "ph", "gn", "ill", "eu", "œu", "bou", "man", "toi", "cha", "pon", "pin"];
+        let wordsList = ["loup", "bateau", "maman", "maison", "lapin", "poisson", "chat", "éléphant", "montagne", "soleil", "fleur", "cœur", "étoile", "pomme", "école", "tortue", "voiture", "journal"];
+        
+        const phoneticMap = {
+            "ou": ["ou", "où", "hou", "août"],
+            "au": ["au", "aux", "eau", "eaux", "oh", "haut"],
+            "eau": ["eau", "eaux", "au", "aux", "oh", "haut"],
+            "an": ["an", "ans", "en", "vent", "tant"],
+            "en": ["en", "an", "ans"],
+            "on": ["on", "ont", "hon"],
+            "in": ["in", "un", "ain", "ein", "hein"],
+            "ain": ["ain", "in", "un", "ein", "hein"],
+            "ein": ["ein", "in", "un", "ain", "hein"],
+            "oi": ["oi", "oie", "wa", "oua", "doigt"],
+            "eu": ["eu", "eux", "euh", "œuf"],
+            "œu": ["œu", "eu", "eux", "euh"]
+        };
+
+        let currentMode = 'syllables';
+        let currentItem = '';
+        let stars = 0;
+        let recognition;
+
+        window.onload = () => {
+            loadFromStorage();
+            document.getElementById('custom-syllables').value = syllablesList.join(', ');
+            document.getElementById('custom-words').value = wordsList.join(', ');
+            setupSpeechRecognition();
+            nextItem();
+        };
+
+        function loadFromStorage() {
+            const savedStars = localStorage.getItem('ce1_stars');
+            if (savedStars) {
+                stars = parseInt(savedStars);
+                document.getElementById('star-count').innerText = stars;
+            }
+            const savedSyllables = localStorage.getItem('ce1_syllables');
+            if (savedSyllables) syllablesList = JSON.parse(savedSyllables);
+            
+            const savedWords = localStorage.getItem('ce1_words');
+            if (savedWords) wordsList = JSON.parse(savedWords);
+        }
+
+        function setMode(mode) {
+            currentMode = mode;
+            document.getElementById('mode-syllables').classList.toggle('active', mode === 'syllables');
+            document.getElementById('mode-words').classList.toggle('active', mode === 'words');
+            nextItem();
+        }
+
+        function nextItem() {
+            const list = currentMode === 'syllables' ? syllablesList : wordsList;
+            if (list.length === 0) return;
+            
+            let newItem;
+            do {
+                newItem = list[Math.floor(Math.random() * list.length)];
+            } while (newItem === currentItem && list.length > 1);
+
+            currentItem = newItem;
+            document.getElementById('target-text').innerText = currentItem;
+            document.getElementById('feedback').innerText = '';
+        }
+
+        function speakTarget() {
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+                const utterance = new SpeechSynthesisUtterance(currentItem);
+                utterance.lang = 'fr-FR';
+                utterance.rate = 0.85;
+                window.speechSynthesis.speak(utterance);
+            } else {
+                alert("La synthèse vocale n'est pas supportée par ce navigateur.");
+            }
+        }
+
+        function setupSpeechRecognition() {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRecognition) {
+                document.getElementById('feedback').innerText = "⚠️ Utilisez Chrome ou Edge pour la reconnaissance vocale.";
+                document.getElementById('btn-mic').disabled = true;
+                return;
+            }
+
+            recognition = new SpeechRecognition();
+            recognition.lang = 'fr-FR';
+            recognition.interimResults = false;
+            recognition.maxAlternatives = 3;
+
+            recognition.onstart = () => {
+                const btn = document.getElementById('btn-mic');
+                btn.classList.add('listening');
+                btn.innerText = "👂 J'écoute...";
+                document.getElementById('feedback').innerText = "";
+            };
+
+            recognition.onend = () => {
+                const btn = document.getElementById('btn-mic');
+                btn.classList.remove('listening');
+                btn.innerText = "🎤 Parler";
+            };
+
+            recognition.onresult = (event) => {
+                const target = currentItem.toLowerCase().trim();
+                let isMatch = false;
+                let spokenText = event.results[0][0].transcript.toLowerCase().trim();
+
+                for (let i = 0; i < event.results[0].length; i++) {
+                    const alt = event.results[0][i].transcript.toLowerCase().trim().replace(/[.,!?]/g, '');
+                    if (alt === target || alt.includes(target)) {
+                        isMatch = true;
+                        break;
+                    }
+                    if (phoneticMap[target] && phoneticMap[target].includes(alt)) {
+                        isMatch = true;
+                        break;
+                    }
+                }
+
+                const feedbackEl = document.getElementById('feedback');
+                if (isMatch) {
+                    stars++;
+                    localStorage.setItem('ce1_stars', stars);
+                    document.getElementById('star-count').innerText = stars;
+                    feedbackEl.style.color = 'var(--success)';
+                    feedbackEl.innerText = `🎉 Bravo ! Tu as bien dit "${currentItem}" ! (+1 ⭐)`;
+                    setTimeout(nextItem, 2000);
+                } else {
+                    feedbackEl.style.color = 'var(--danger)';
+                    feedbackEl.innerText = `🤔 J'ai entendu "${spokenText}". Essaie encore !`;
+                }
+            };
+
+            recognition.onerror = (event) => {
+                const feedbackEl = document.getElementById('feedback');
+                feedbackEl.style.color = 'var(--danger)';
+                if (event.error === 'no-speech') {
+                    feedbackEl.innerText = "Je n'ai rien entendu. Clique sur Parler et parle plus fort.";
+                } else {
+                    feedbackEl.innerText = "Erreur micro : " + event.error;
+                }
+            };
+        }
+
+        function startListening() {
+            if (recognition) {
+                try {
+                    recognition.start();
+                } catch (e) {
+                    recognition.stop();
+                }
+            }
+        }
+
+        function toggleSettings() {
+            const panel = document.getElementById('settings-panel');
+            panel.style.display = panel.style.display === 'block' ? 'none' : 'block';
+        }
+
+        function saveSettings() {
+            const rawSyllables = document.getElementById('custom-syllables').value;
+            const rawWords = document.getElementById('custom-words').value;
+
+            syllablesList = rawSyllables.split(',').map(s => s.trim()).filter(s => s.length > 0);
+            wordsList = rawWords.split(',').map(w => w.trim()).filter(w => w.length > 0);
+
+            localStorage.setItem('ce1_syllables', JSON.stringify(syllablesList));
+            localStorage.setItem('ce1_words', JSON.stringify(wordsList));
+
+            toggleSettings();
+            nextItem();
+        }
+    </script>
+</body>
+</html>
