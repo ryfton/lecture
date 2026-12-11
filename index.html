@@ -259,7 +259,6 @@
             "œu": "euh"
         };
 
-        // Dictionnaire élargi pour le mobile et PC (mots que le téléphone écrit quand on dit juste une syllabe)
         const phoneticMap = {
             "ou": ["ou", "où", "hou", "août", "oux", "oup"],
             "au": ["au", "aux", "eau", "eaux", "oh", "haut", "o", "os"],
@@ -292,12 +291,18 @@
         let isListening = false;
         let silenceTimer = null;
         let isValidated = false;
+        let sessionId = 0; // Permet d'ignorer les événements d'une ancienne session micro
 
         window.onload = () => {
             loadFromStorage();
             document.getElementById('custom-syllables').value = syllablesList.join(', ');
             document.getElementById('custom-words').value = wordsList.join(', ');
-            setupSpeechRecognition();
+            
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRecognition) {
+                document.getElementById('feedback').innerText = "⚠️ Utilisez Chrome ou Safari récent pour le micro.";
+                document.getElementById('btn-mic').disabled = true;
+            }
             nextItem();
         };
 
@@ -322,7 +327,7 @@
         }
 
         function nextItem() {
-            stopListening();
+            killRecognition();
             isValidated = false;
             const list = currentMode === 'syllables' ? syllablesList : wordsList;
             if (list.length === 0) return;
@@ -339,7 +344,7 @@
         }
 
         function speakTarget() {
-            stopListening();
+            killRecognition();
             if ('speechSynthesis' in window) {
                 window.speechSynthesis.cancel();
                 const key = currentItem.toLowerCase().trim();
@@ -349,8 +354,6 @@
                 utterance.lang = 'fr-FR';
                 utterance.rate = 0.85;
                 window.speechSynthesis.speak(utterance);
-            } else {
-                alert("La synthèse vocale n'est pas supportée par ce navigateur.");
             }
         }
 
@@ -369,12 +372,10 @@
 
             if (!spokenNorm) return false;
 
-            // 1. Correspondance directe ou inclusion
             if (spokenClean === target || spokenNorm === targetNorm || spokenNorm.includes(targetNorm)) {
                 return true;
             }
 
-            // 2. Vérification dans le dictionnaire phonétique
             if (phoneticMap[target]) {
                 for (let variant of phoneticMap[target]) {
                     const varNorm = normalizeText(variant);
@@ -384,8 +385,6 @@
                 }
             }
 
-            // 3. Tolérance sur mobile : si la cible est une syllabe de 2 ou 3 lettres (ex: "bou", "cha")
-            // et que le téléphone a transcrit un mot qui commence par cette syllabe (ex: "bouteille", "chapeau")
             if (currentMode === 'syllables' && targetNorm.length >= 2 && spokenNorm.startsWith(targetNorm)) {
                 return true;
             }
@@ -393,22 +392,24 @@
             return false;
         }
 
-        function setupSpeechRecognition() {
+        // Création d'une instance toute neuve à chaque clic sur "Parler" (corrige le blocage après la 1ère fois)
+        function startNewRecognition() {
             const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-            if (!SpeechRecognition) {
-                document.getElementById('feedback').innerText = "⚠️ Utilisez Chrome ou Safari récent pour le micro.";
-                document.getElementById('btn-mic').disabled = true;
-                return;
-            }
+            if (!SpeechRecognition) return;
 
-            recognition = new SpeechRecognition();
-            recognition.lang = 'fr-FR';
-            recognition.continuous = false;
-            // interimResults = true permet de valider immédiatement dès que le son est capté sans attendre
-            recognition.interimResults = true; 
-            recognition.maxAlternatives = 5;
+            killRecognition();
+            sessionId++;
+            const currentSession = sessionId;
 
-            recognition.onstart = () => {
+            const rec = new SpeechRecognition();
+            rec.lang = 'fr-FR';
+            rec.continuous = false;
+            rec.interimResults = true;
+            rec.maxAlternatives = 5;
+            recognition = rec;
+
+            rec.onstart = () => {
+                if (currentSession !== sessionId) return;
                 isListening = true;
                 isValidated = false;
                 const btn = document.getElementById('btn-mic');
@@ -417,11 +418,10 @@
                 document.getElementById('feedback').innerText = "";
                 document.getElementById('live-transcript').innerText = "👂 Je t'écoute...";
 
-                // Sécurité : coupe automatiquement le micro au bout de 5 secondes sur PC
                 clearTimeout(silenceTimer);
                 silenceTimer = setTimeout(() => {
-                    if (isListening && !isValidated) {
-                        stopListening();
+                    if (currentSession === sessionId && isListening && !isValidated) {
+                        killRecognition();
                         const feedbackEl = document.getElementById('feedback');
                         feedbackEl.style.color = 'var(--danger)';
                         feedbackEl.innerText = "⏱️ Temps écoulé. Clique sur Parler et essaie encore !";
@@ -429,8 +429,8 @@
                 }, 5000);
             };
 
-            recognition.onresult = (event) => {
-                if (isValidated) return;
+            rec.onresult = (event) => {
+                if (currentSession !== sessionId || isValidated) return;
 
                 let latestTranscript = "";
                 let matched = false;
@@ -449,8 +449,7 @@
 
                     if (matched) {
                         isValidated = true;
-                        clearTimeout(silenceTimer);
-                        stopListening();
+                        killRecognition();
                         
                         stars++;
                         localStorage.setItem('ce1_stars', stars);
@@ -463,10 +462,8 @@
                         return;
                     }
 
-                    // Si c'est le résultat final et que ce n'est toujours pas bon
                     if (result.isFinal && !matched) {
-                        clearTimeout(silenceTimer);
-                        stopListening();
+                        killRecognition();
                         const feedbackEl = document.getElementById('feedback');
                         feedbackEl.style.color = 'var(--danger)';
                         feedbackEl.innerText = `🤔 J'ai compris "${latestTranscript}". Essaie encore !`;
@@ -474,9 +471,9 @@
                 }
             };
 
-            recognition.onerror = (event) => {
+            rec.onerror = (event) => {
+                if (currentSession !== sessionId || isValidated) return;
                 clearTimeout(silenceTimer);
-                if (isValidated) return;
                 
                 const feedbackEl = document.getElementById('feedback');
                 feedbackEl.style.color = 'var(--danger)';
@@ -488,10 +485,29 @@
                 resetMicButton();
             };
 
-            recognition.onend = () => {
+            rec.onend = () => {
+                if (currentSession !== sessionId) return;
                 clearTimeout(silenceTimer);
                 resetMicButton();
             };
+
+            try {
+                rec.start();
+            } catch (e) {
+                resetMicButton();
+            }
+        }
+
+        function killRecognition() {
+            sessionId++;
+            clearTimeout(silenceTimer);
+            if (recognition) {
+                try {
+                    recognition.abort();
+                } catch (e) {}
+                recognition = null;
+            }
+            resetMicButton();
         }
 
         function resetMicButton() {
@@ -503,35 +519,15 @@
 
         function toggleListening() {
             if (isListening) {
-                stopListening();
+                killRecognition();
                 document.getElementById('live-transcript').innerText = "";
             } else {
-                startListening();
+                startNewRecognition();
             }
-        }
-
-        function startListening() {
-            if (recognition && !isListening) {
-                try {
-                    recognition.start();
-                } catch (e) {
-                    stopListening();
-                }
-            }
-        }
-
-        function stopListening() {
-            clearTimeout(silenceTimer);
-            if (recognition && isListening) {
-                try {
-                    recognition.stop();
-                } catch (e) {}
-            }
-            resetMicButton();
         }
 
         function toggleSettings() {
-            stopListening();
+            killRecognition();
             const panel = document.getElementById('settings-panel');
             panel.style.display = panel.style.display === 'block' ? 'none' : 'block';
         }
