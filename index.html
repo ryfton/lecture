@@ -84,39 +84,40 @@
             width: 100%;
             max-width: 600px;
             border-radius: 25px;
-            padding: 40px 20px;
+            padding: 35px 20px;
             text-align: center;
             box-shadow: 0 10px 25px rgba(0,0,0,0.1);
             margin-bottom: 20px;
+            box-sizing: border-box;
         }
 
         .target-display {
             font-size: 5rem;
             font-weight: bold;
             color: var(--primary);
-            margin: 20px 0;
+            margin: 15px 0;
             letter-spacing: 2px;
         }
 
         .controls {
             display: flex;
             justify-content: center;
-            gap: 20px;
+            gap: 15px;
             flex-wrap: wrap;
-            margin-top: 30px;
+            margin-top: 25px;
         }
 
         .action-btn {
             border: none;
             border-radius: 50px;
-            padding: 15px 30px;
-            font-size: 1.2rem;
+            padding: 15px 25px;
+            font-size: 1.15rem;
             font-weight: bold;
             color: white;
             cursor: pointer;
             display: flex;
             align-items: center;
-            gap: 10px;
+            gap: 8px;
             box-shadow: 0 4px 10px rgba(0,0,0,0.15);
             transition: transform 0.1s;
         }
@@ -139,10 +140,18 @@
             100% { transform: scale(1); }
         }
 
+        .live-transcript {
+            margin-top: 15px;
+            font-size: 1rem;
+            color: #666;
+            font-style: italic;
+            min-height: 24px;
+        }
+
         .feedback {
-            margin-top: 25px;
-            font-size: 1.4rem;
-            min-height: 40px;
+            margin-top: 15px;
+            font-size: 1.35rem;
+            min-height: 45px;
             font-weight: bold;
         }
 
@@ -155,6 +164,7 @@
             padding: 25px;
             box-shadow: 0 10px 25px rgba(0,0,0,0.15);
             margin-bottom: 20px;
+            box-sizing: border-box;
         }
 
         .settings-group {
@@ -204,7 +214,7 @@
             <textarea id="custom-syllables"></textarea>
         </div>
         <div class="settings-group">
-            <label for="custom-words">Mots CE1 CP :</label>
+            <label for="custom-words">Mots CE1 :</label>
             <textarea id="custom-words"></textarea>
         </div>
         <button class="btn-save" onclick="saveSettings()">Enregistrer et fermer</button>
@@ -221,10 +231,11 @@
 
         <div class="controls">
             <button class="action-btn btn-listen" onclick="speakTarget()">🔊 Écouter</button>
-            <button class="action-btn btn-speak" id="btn-mic" onclick="startListening()">🎤 Parler</button>
+            <button class="action-btn btn-speak" id="btn-mic" onclick="toggleListening()">🎤 Parler</button>
             <button class="action-btn btn-next" onclick="nextItem()">➡️ Suivant</button>
         </div>
 
+        <div class="live-transcript" id="live-transcript"></div>
         <div class="feedback" id="feedback"></div>
     </div>
 
@@ -232,7 +243,6 @@
         let syllablesList = ["ou", "au", "eau", "an", "en", "on", "in", "ain", "ein", "oi", "ch", "ph", "gn", "ill", "eu", "œu", "bou", "man", "toi", "cha", "pon", "pin"];
         let wordsList = ["loup", "bateau", "maman", "maison", "lapin", "poisson", "chat", "éléphant", "montagne", "soleil", "fleur", "cœur", "étoile", "pomme", "école", "tortue", "voiture", "journal"];
         
-        // Dictionnaire pour corriger la synthèse vocale sur les sons isolés
         const ttsPronunciationMap = {
             "oi": "oua",
             "oie": "oua",
@@ -249,30 +259,39 @@
             "œu": "euh"
         };
 
-        // Correspondances phonétiques pour valider la reconnaissance vocale
+        // Dictionnaire élargi pour le mobile et PC (mots que le téléphone écrit quand on dit juste une syllabe)
         const phoneticMap = {
-            "ou": ["ou", "où", "hou", "août"],
-            "au": ["au", "aux", "eau", "eaux", "oh", "haut"],
-            "eau": ["eau", "eaux", "au", "aux", "oh", "haut"],
-            "an": ["an", "ans", "en", "vent", "tant"],
-            "en": ["en", "an", "ans"],
-            "on": ["on", "ont", "hon"],
-            "in": ["in", "un", "ain", "ein", "hein"],
-            "ain": ["ain", "in", "un", "ein", "hein"],
-            "ein": ["ein", "in", "un", "ain", "hein"],
-            "oi": ["oi", "oie", "wa", "oua", "doigt", "oui", "ouais"],
-            "ch": ["ch", "che", "chat", "chaud", "chut"],
-            "ph": ["ph", "fe", "f", "fait", "fée"],
-            "gn": ["gn", "gne", "ni", "nie"],
-            "ill": ["ill", "ille", "i", "y", "yeux"],
-            "eu": ["eu", "eux", "euh", "œuf"],
-            "œu": ["œu", "eu", "eux", "euh"]
+            "ou": ["ou", "où", "hou", "août", "oux", "oup"],
+            "au": ["au", "aux", "eau", "eaux", "oh", "haut", "o", "os"],
+            "eau": ["eau", "eaux", "au", "aux", "oh", "haut", "o", "os"],
+            "an": ["an", "ans", "en", "vent", "tant", "dent", "sans", "cent", "sang"],
+            "en": ["en", "an", "ans", "vent", "tant", "dent", "sans", "cent"],
+            "on": ["on", "ont", "hon", "non", "mon", "ton", "son", "bon"],
+            "in": ["in", "un", "ain", "ein", "hein", "1", "main", "pain", "bain", "fin", "vin"],
+            "ain": ["ain", "in", "un", "ein", "hein", "1", "main", "pain", "bain"],
+            "ein": ["ein", "in", "un", "ain", "hein", "1", "main", "pain"],
+            "oi": ["oi", "oie", "wa", "oua", "doigt", "oui", "ouais", "fois", "toi", "moi", "roi", "voix", "bois"],
+            "ch": ["ch", "che", "chat", "chaud", "chut", "chez", "choix", "chou"],
+            "ph": ["ph", "fe", "f", "fait", "fée", "feu", "fou", "fin", "fort"],
+            "gn": ["gn", "gne", "ni", "nie", "gnon", "gneu", "mieux"],
+            "ill": ["ill", "ille", "i", "y", "yeux", "fille", "bille", "ile", "île"],
+            "eu": ["eu", "eux", "euh", "œuf", "œufs", "feu", "peu", "veux"],
+            "œu": ["œu", "eu", "eux", "euh", "œuf", "œufs", "feu", "peu"],
+            "bou": ["bou", "bout", "boue", "vous", "bous"],
+            "man": ["man", "maman", "ment", "mon", "main", "mens"],
+            "toi": ["toi", "toit", "tu as", "twa", "fois", "moi"],
+            "cha": ["cha", "chat", "chats", "chah", "ça", "sa"],
+            "pon": ["pon", "pont", "ponts", "bon", "pompe"],
+            "pin": ["pin", "pain", "peint", "pins", "pains", "bain"]
         };
 
         let currentMode = 'syllables';
         let currentItem = '';
         let stars = 0;
-        let recognition;
+        let recognition = null;
+        let isListening = false;
+        let silenceTimer = null;
+        let isValidated = false;
 
         window.onload = () => {
             loadFromStorage();
@@ -303,6 +322,8 @@
         }
 
         function nextItem() {
+            stopListening();
+            isValidated = false;
             const list = currentMode === 'syllables' ? syllablesList : wordsList;
             if (list.length === 0) return;
             
@@ -314,9 +335,11 @@
             currentItem = newItem;
             document.getElementById('target-text').innerText = currentItem;
             document.getElementById('feedback').innerText = '';
+            document.getElementById('live-transcript').innerText = '';
         }
 
         function speakTarget() {
+            stopListening();
             if ('speechSynthesis' in window) {
                 window.speechSynthesis.cancel();
                 const key = currentItem.toLowerCase().trim();
@@ -331,85 +354,184 @@
             }
         }
 
+        function normalizeText(str) {
+            return str.toLowerCase()
+                      .normalize("NFD").replace(/[̀-ͯ]/g, "")
+                      .replace(/[^a-z0-9]/g, "")
+                      .trim();
+        }
+
+        function checkMatch(spokenRaw) {
+            const target = currentItem.toLowerCase().trim();
+            const targetNorm = normalizeText(target);
+            const spokenClean = spokenRaw.toLowerCase().trim().replace(/[.,!?]/g, '');
+            const spokenNorm = normalizeText(spokenClean);
+
+            if (!spokenNorm) return false;
+
+            // 1. Correspondance directe ou inclusion
+            if (spokenClean === target || spokenNorm === targetNorm || spokenNorm.includes(targetNorm)) {
+                return true;
+            }
+
+            // 2. Vérification dans le dictionnaire phonétique
+            if (phoneticMap[target]) {
+                for (let variant of phoneticMap[target]) {
+                    const varNorm = normalizeText(variant);
+                    if (spokenClean === variant || spokenNorm === varNorm || spokenNorm.includes(varNorm)) {
+                        return true;
+                    }
+                }
+            }
+
+            // 3. Tolérance sur mobile : si la cible est une syllabe de 2 ou 3 lettres (ex: "bou", "cha")
+            // et que le téléphone a transcrit un mot qui commence par cette syllabe (ex: "bouteille", "chapeau")
+            if (currentMode === 'syllables' && targetNorm.length >= 2 && spokenNorm.startsWith(targetNorm)) {
+                return true;
+            }
+
+            return false;
+        }
+
         function setupSpeechRecognition() {
             const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
             if (!SpeechRecognition) {
-                document.getElementById('feedback').innerText = "⚠️ Utilisez Chrome ou Edge pour la reconnaissance vocale.";
+                document.getElementById('feedback').innerText = "⚠️ Utilisez Chrome ou Safari récent pour le micro.";
                 document.getElementById('btn-mic').disabled = true;
                 return;
             }
 
             recognition = new SpeechRecognition();
             recognition.lang = 'fr-FR';
-            recognition.interimResults = false;
-            recognition.maxAlternatives = 3;
+            recognition.continuous = false;
+            // interimResults = true permet de valider immédiatement dès que le son est capté sans attendre
+            recognition.interimResults = true; 
+            recognition.maxAlternatives = 5;
 
             recognition.onstart = () => {
+                isListening = true;
+                isValidated = false;
                 const btn = document.getElementById('btn-mic');
                 btn.classList.add('listening');
-                btn.innerText = "👂 J'écoute...";
+                btn.innerText = "🛑 Arrêter";
                 document.getElementById('feedback').innerText = "";
-            };
+                document.getElementById('live-transcript').innerText = "👂 Je t'écoute...";
 
-            recognition.onend = () => {
-                const btn = document.getElementById('btn-mic');
-                btn.classList.remove('listening');
-                btn.innerText = "🎤 Parler";
+                // Sécurité : coupe automatiquement le micro au bout de 5 secondes sur PC
+                clearTimeout(silenceTimer);
+                silenceTimer = setTimeout(() => {
+                    if (isListening && !isValidated) {
+                        stopListening();
+                        const feedbackEl = document.getElementById('feedback');
+                        feedbackEl.style.color = 'var(--danger)';
+                        feedbackEl.innerText = "⏱️ Temps écoulé. Clique sur Parler et essaie encore !";
+                    }
+                }, 5000);
             };
 
             recognition.onresult = (event) => {
-                const target = currentItem.toLowerCase().trim();
-                let isMatch = false;
-                let spokenText = event.results[0][0].transcript.toLowerCase().trim();
+                if (isValidated) return;
 
-                for (let i = 0; i < event.results[0].length; i++) {
-                    const alt = event.results[0][i].transcript.toLowerCase().trim().replace(/[.,!?]/g, '');
-                    if (alt === target || alt.includes(target)) {
-                        isMatch = true;
-                        break;
-                    }
-                    if (phoneticMap[target] && phoneticMap[target].includes(alt)) {
-                        isMatch = true;
-                        break;
-                    }
-                }
+                let latestTranscript = "";
+                let matched = false;
 
-                const feedbackEl = document.getElementById('feedback');
-                if (isMatch) {
-                    stars++;
-                    localStorage.setItem('ce1_stars', stars);
-                    document.getElementById('star-count').innerText = stars;
-                    feedbackEl.style.color = 'var(--success)';
-                    feedbackEl.innerText = `🎉 Bravo ! Tu as bien dit "${currentItem}" ! (+1 ⭐)`;
-                    setTimeout(nextItem, 2000);
-                } else {
-                    feedbackEl.style.color = 'var(--danger)';
-                    feedbackEl.innerText = `🤔 J'ai entendu "${spokenText}". Essaie encore !`;
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    const result = event.results[i];
+                    latestTranscript = result[0].transcript;
+                    document.getElementById('live-transcript').innerText = `Entendu : "${latestTranscript}"`;
+
+                    for (let j = 0; j < result.length; j++) {
+                        if (checkMatch(result[j].transcript)) {
+                            matched = true;
+                            break;
+                        }
+                    }
+
+                    if (matched) {
+                        isValidated = true;
+                        clearTimeout(silenceTimer);
+                        stopListening();
+                        
+                        stars++;
+                        localStorage.setItem('ce1_stars', stars);
+                        document.getElementById('star-count').innerText = stars;
+                        
+                        const feedbackEl = document.getElementById('feedback');
+                        feedbackEl.style.color = 'var(--success)';
+                        feedbackEl.innerText = `🎉 Bravo ! Tu as bien dit "${currentItem}" ! (+1 ⭐)`;
+                        setTimeout(nextItem, 1800);
+                        return;
+                    }
+
+                    // Si c'est le résultat final et que ce n'est toujours pas bon
+                    if (result.isFinal && !matched) {
+                        clearTimeout(silenceTimer);
+                        stopListening();
+                        const feedbackEl = document.getElementById('feedback');
+                        feedbackEl.style.color = 'var(--danger)';
+                        feedbackEl.innerText = `🤔 J'ai compris "${latestTranscript}". Essaie encore !`;
+                    }
                 }
             };
 
             recognition.onerror = (event) => {
+                clearTimeout(silenceTimer);
+                if (isValidated) return;
+                
                 const feedbackEl = document.getElementById('feedback');
                 feedbackEl.style.color = 'var(--danger)';
                 if (event.error === 'no-speech') {
-                    feedbackEl.innerText = "Je n'ai rien entendu. Clique sur Parler et parle plus fort.";
-                } else {
+                    feedbackEl.innerText = "Je n'ai rien entendu. Parle plus près du micro !";
+                } else if (event.error !== 'aborted') {
                     feedbackEl.innerText = "Erreur micro : " + event.error;
                 }
+                resetMicButton();
+            };
+
+            recognition.onend = () => {
+                clearTimeout(silenceTimer);
+                resetMicButton();
             };
         }
 
+        function resetMicButton() {
+            isListening = false;
+            const btn = document.getElementById('btn-mic');
+            btn.classList.remove('listening');
+            btn.innerText = "🎤 Parler";
+        }
+
+        function toggleListening() {
+            if (isListening) {
+                stopListening();
+                document.getElementById('live-transcript').innerText = "";
+            } else {
+                startListening();
+            }
+        }
+
         function startListening() {
-            if (recognition) {
+            if (recognition && !isListening) {
                 try {
                     recognition.start();
                 } catch (e) {
-                    recognition.stop();
+                    stopListening();
                 }
             }
         }
 
+        function stopListening() {
+            clearTimeout(silenceTimer);
+            if (recognition && isListening) {
+                try {
+                    recognition.stop();
+                } catch (e) {}
+            }
+            resetMicButton();
+        }
+
         function toggleSettings() {
+            stopListening();
             const panel = document.getElementById('settings-panel');
             panel.style.display = panel.style.display === 'block' ? 'none' : 'block';
         }
