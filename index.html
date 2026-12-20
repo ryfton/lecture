@@ -340,7 +340,7 @@
                 document.getElementById('feedback').innerText = "⚠️ Le micro nécessite une connexion sécurisée (HTTPS).";
                 document.getElementById('btn-mic').disabled = true;
             } else if (!SpeechRecognition) {
-                document.getElementById('feedback').innerText = "⚠️ La reconnaissance vocale n'est pas disponible dans ce navigateur. Essayez Chrome ou Safari récent.";
+                document.getElementById('feedback').innerText = "⚠️ La reconnaissance vocale n'est pas disponible dans ce navigateur. Sur PC, essaie Google Chrome ou Microsoft Edge récent.";
                 document.getElementById('btn-mic').disabled = true;
             }
             nextItem();
@@ -454,6 +454,18 @@
             rec.maxAlternatives = 5;
             recognition = rec;
 
+            const resetSilenceTimer = () => {
+                clearTimeout(silenceTimer);
+                silenceTimer = setTimeout(() => {
+                    if (currentSession === sessionId && isListening && !isValidated) {
+                        killRecognition();
+                        const feedbackEl = document.getElementById('feedback');
+                        feedbackEl.style.color = 'var(--danger)';
+                        feedbackEl.innerText = "⏱️ Je n'ai rien entendu. Clique sur Parler et essaie encore !";
+                    }
+                }, 15000);
+            };
+
             rec.onstart = () => {
                 if (currentSession !== sessionId) return;
                 isListening = true;
@@ -464,19 +476,12 @@
                 document.getElementById('feedback').innerText = "";
                 document.getElementById('live-transcript').innerText = "👂 Je t'écoute...";
 
-                clearTimeout(silenceTimer);
-                silenceTimer = setTimeout(() => {
-                    if (currentSession === sessionId && isListening && !isValidated) {
-                        killRecognition();
-                        const feedbackEl = document.getElementById('feedback');
-                        feedbackEl.style.color = 'var(--danger)';
-                        feedbackEl.innerText = "⏱️ Temps écoulé. Clique sur Parler et essaie encore !";
-                    }
-                }, 5000);
+                resetSilenceTimer();
             };
 
             rec.onresult = (event) => {
                 if (currentSession !== sessionId || isValidated) return;
+                resetSilenceTimer();
 
                 let latestTranscript = "";
                 let matched = false;
